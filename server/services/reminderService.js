@@ -46,7 +46,7 @@ const sendAppointmentReminder = async (appointmentId) => {
   }
 
   const apt = result.rows[0];
-  const aptTime = new Date(apt.appointment_time).toLocaleString();
+  const aptTime = apt.appointment_time;
 
   await sendReminderEmail({
     email: apt.patient_email,
@@ -115,8 +115,7 @@ const sendManualReminder = async (appointmentId, userId) => {
   }
 
   const apt = aptResult.rows[0];
-  const aptTime = new Date(apt.appointment_time).toLocaleString();
-
+  const aptTime = apt.appointment_time;
   const userResult = await pool.query(
     `SELECT email, first_name, role FROM users WHERE id = $1`,
     [userId]
