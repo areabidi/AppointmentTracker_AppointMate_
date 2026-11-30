@@ -43,7 +43,7 @@ router.get('/:appointmentId', verifyToken, async (req, res) => {
        FROM appointment_drivers ad
        JOIN users u ON ad.caregiver_id = u.id
        JOIN caregiver_profiles cp ON cp.user_id = u.id
-      1 WHERE ad.appointment_id = $1
+       WHERE ad.appointment_id = $1
        AND ad.status != 'cancelled'
        ORDER BY ad.offered_at ASC`,
       [appointmentId]

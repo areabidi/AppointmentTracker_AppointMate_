@@ -89,7 +89,7 @@ router.get('/my-patients', verifyToken, verifyCaregiver, async (req, res) => {
         pca.granted_at
        FROM patient_caregiver_access pca
        JOIN users u ON pca.patient_id = u.id
-       JOIN patient_profiles pp ON pp.user_id = u.id
+       LEFT JOIN patient_profiles pp ON pp.user_id = u.id
        WHERE pca.caregiver_id = $1
        ORDER BY pca.granted_at DESC`,
       [caregiverId]
