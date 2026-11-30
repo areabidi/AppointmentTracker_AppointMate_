@@ -30,8 +30,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { verifyToken, verifyCaregiver } = require('../middleware/authMiddleware');
-const { sendDriverAcceptedEmail, sendConflictNotification } = require('../services/emailService');
-
+const { sendDriverAcceptedEmail, sendConflictNotification, sendDriverCancelledEmail } = require('../services/emailService');
 // GET /api/drivers/:appointmentId
 // Shows everyone who offered to drive to this appointment
 router.get('/:appointmentId', verifyToken, async (req, res) => {
@@ -228,6 +227,9 @@ router.delete('/cancel/:appointmentId', verifyToken, verifyCaregiver, async (req
       return res.status(404).json({ error: 'Drive offer not found' });
     }
 
+    // Remember if they were the confirmed driver (before we change it)
+    const wasAccepted = existing.rows[0].status === 'accepted';
+
     // Keep the row, just mark it cancelled
     await pool.query(
       `UPDATE appointment_drivers SET status = 'cancelled'
@@ -235,8 +237,38 @@ router.delete('/cancel/:appointmentId', verifyToken, verifyCaregiver, async (req
       [appointmentId, caregiverId]
     );
 
+    // Only tell the patient if the confirmed driver backed out
+    if (wasAccepted) {
+      try {
+        const details = await pool.query(
+          `SELECT p.email AS patient_email, p.first_name AS patient_name,
+                  c.first_name AS caregiver_first, c.last_name AS caregiver_last,
+                  a.title, a.appointment_time, a.location
+           FROM appointments a
+           JOIN users p ON p.id = a.patient_id
+           JOIN users c ON c.id = $1
+           WHERE a.id = $2`,
+          [caregiverId, appointmentId]
+        );
+
+        if (details.rows.length > 0) {
+          const d = details.rows[0];
+          await sendDriverCancelledEmail({
+            patientEmail: d.patient_email,
+            patientName: d.patient_name,
+            caregiverName: `${d.caregiver_first} ${d.caregiver_last}`,
+            appointmentTitle: d.title,
+            appointmentTime: d.appointment_time,
+            location: d.location
+          });
+        }
+      } catch (emailError) {
+        console.error('Driver cancelled email error:', emailError.message);
+      }
+    }
+
     res.status(200).json({ message: 'Drive offer cancelled successfully!' });
-  } catch (error) {
+    } catch (error) {
     console.error('Cancel drive error:', error.message);
     res.status(500).json({ error: 'Server error cancelling drive' });
   }

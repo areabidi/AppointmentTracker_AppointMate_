@@ -4,7 +4,7 @@ const { reminderTemplate } = require('./emailTemplates/reminder');
 const { driverAcceptedTemplate } = require('./emailTemplates/driverAccepted');
 const { conflictTemplate } = require('./emailTemplates/conflict');
 const { newAppointmentTemplate } = require('./emailTemplates/newAppointment');
-
+const { driverCancelledTemplate } = require('./emailTemplates/driverCancelled');
 // Who the email is from.
 // FROM_EMAIL is read from your Render settings, not typed here.
 const FROM_EMAIL = process.env.BREVO_FROM_EMAIL;
@@ -128,6 +128,26 @@ const sendAppointmentNotification = async (recipients, appointment) => {
     console.error('Email notification error:', error.message);
   }
 };
+// Tells the patient their driver cancelled
+const sendDriverCancelledEmail = async ({
+  patientEmail, patientName, caregiverName, appointmentTitle, appointmentTime, location
+}) => {
+  try {
+    const { subject, html } = driverCancelledTemplate({
+      patientName,
+      caregiverName,
+      appointmentTitle,
+      appointmentTime: formatTime(appointmentTime),
+      location
+    });
+
+    await sendEmail({ to: patientEmail, subject, html });
+    console.log(`Driver cancelled email sent to ${patientEmail}`);
+  } catch (error) {
+    // A failed email must never break the cancel action
+    console.error('Driver cancelled email error:', error.message);
+  }
+};
 
 // Share these four functions with the rest of your app.
 // Without this line, other files can't use them.
@@ -135,5 +155,6 @@ module.exports = {
   sendReminderEmail,
   sendDriverAcceptedEmail,
   sendConflictNotification,
-  sendAppointmentNotification
+  sendAppointmentNotification,
+  sendDriverCancelledEmail
 };
