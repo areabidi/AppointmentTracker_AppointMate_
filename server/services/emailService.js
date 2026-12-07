@@ -5,6 +5,7 @@ const { driverAcceptedTemplate } = require('./emailTemplates/driverAccepted');
 const { conflictTemplate } = require('./emailTemplates/conflict');
 const { newAppointmentTemplate } = require('./emailTemplates/newAppointment');
 const { driverCancelledTemplate } = require('./emailTemplates/driverCancelled');
+const { buildInvite } = require('./calendarInvite');
 // Who the email is from.
 // FROM_EMAIL is read from your Render settings, not typed here.
 const FROM_EMAIL = process.env.BREVO_FROM_EMAIL;
@@ -12,7 +13,7 @@ const FROM_NAME = 'AppointMate';
 
 // Sends ONE email through Brevo.
 // Every email in this file will use this function.
-const sendEmail = async ({ to, subject, html }) => {
+const sendEmail = async ({ to, subject, html, attachments }) => {
   // Brevo wants recipients as a list: [{ email: "a@b.com" }]
   const recipients = (Array.isArray(to) ? to : [to]).map((email) => ({ email }));
 
@@ -24,11 +25,13 @@ const sendEmail = async ({ to, subject, html }) => {
       'content-type': 'application/json',
       accept: 'application/json'
     },
-    body: JSON.stringify({
+        body: JSON.stringify({
       sender: { name: FROM_NAME, email: FROM_EMAIL },
       to: recipients,
       subject,
-      htmlContent: html
+      htmlContent: html,
+      // Only add attachments if we were given some
+      ...(attachments && { attachment: attachments })
     })
   });
 
@@ -121,8 +124,14 @@ const sendAppointmentNotification = async (recipients, appointment) => {
       appointmentTime: formatTime(appointment.appointment_time),
       location: appointment.location
     });
+    // Build the calendar invite and attach it (Brevo wants base64 text)
+    const invite = buildInvite(appointment);
+    const attachments = [{
+      name: 'appointment.ics',
+      content: Buffer.from(invite).toString('base64')
+    }];
 
-    await sendEmail({ to: recipients, subject, html });
+    await sendEmail({ to: recipients, subject, html, attachments });
     console.log('New appointment email sent');
   } catch (error) {
     console.error('Email notification error:', error.message);
