@@ -31,6 +31,9 @@ function ProfileCaregivers() {
   // Used to determine which patient's
   // caregivers should be displayed.
   const user = JSON.parse(localStorage.getItem("user"));
+  // True if the logged in user is a caregiver.
+  // Patients and caregivers see different lists on this tab.
+  const isCaregiver = user?.role === "caregiver";
 
   // =============================================
   // State
@@ -81,7 +84,10 @@ function ProfileCaregivers() {
 
     try {
 
-      const response = await api.get("/access/my-caregivers");
+      // Caregivers load their patients, patients load their caregivers
+      const response = await api.get(
+        isCaregiver ? "/access/my-patients" : "/access/my-caregivers"
+      );
 
       // Save caregivers into state
       setCaregivers(response.data);
@@ -221,14 +227,19 @@ function ProfileCaregivers() {
       {success && <p style={styles.success}>{success}</p>}
 
       {/* ── Header row with Add button ── */}
-      <div style={styles.headerRow}>
-        <h3 style={styles.title}>My Caregivers</h3>
-        <button
-          style={styles.addBtn}
-          onClick={() => setShowGrantForm(!showGrantForm)}
-        >
-          {showGrantForm ? 'Cancel' : '+ Add Caregiver'}
-        </button>
+            <div style={styles.headerRow}>
+        <h3 style={styles.title}>
+          {isCaregiver ? "My Patients" : "My Caregivers"}
+        </h3>
+        {/* Only patients can add caregivers */}
+        {!isCaregiver && (
+          <button
+            style={styles.addBtn}
+            onClick={() => setShowGrantForm(!showGrantForm)}
+          >
+            {showGrantForm ? 'Cancel' : '+ Add Caregiver'}
+          </button>
+        )}
       </div>
 
       {/* ── Grant access form ── */}
@@ -251,7 +262,9 @@ function ProfileCaregivers() {
       {/* ── Caregiver list ── */}
       {caregivers.length === 0 ? (
         <div style={styles.empty}>
-          <p>No caregivers yet. Add one above!</p>
+                  <p>{isCaregiver? "No patients yet. A patient needs to add you as their caregiver."
+              : "No caregivers yet. Add one above!"}
+          </p>
         </div>
       ) : (
         <div style={styles.list}>
@@ -285,8 +298,7 @@ function ProfileCaregivers() {
                   }}>
                     {caregiver.status}
                   </span>
-                  {caregiver.status === 'approved' && (
-                    <button
+                     {!isCaregiver && caregiver.status === 'approved' && (                  <button
                       onClick={() => handleRevokeAccess(caregiver.id)}
                       style={styles.revokeBtn}
                     >
